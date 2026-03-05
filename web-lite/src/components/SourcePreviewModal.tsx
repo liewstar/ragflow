@@ -133,6 +133,7 @@ export function SourcePreviewModal({
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfError, setPdfError] = useState("");
   const [pdfPageCount, setPdfPageCount] = useState(0);
+  const [pdfDocVersion, setPdfDocVersion] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [zoom, setZoom] = useState(1.25);
   const [metrics, setMetrics] = useState<PdfRenderMetrics | null>(null);
@@ -207,6 +208,7 @@ export function SourcePreviewModal({
         }
         pdfDocRef.current = doc;
         setPdfPageCount(doc.numPages);
+        setPdfDocVersion((prev) => prev + 1);
         const initialPage = clamp(selectedPage ?? currentPage, 1, doc.numPages);
         setCurrentPage(initialPage);
       })
@@ -231,6 +233,7 @@ export function SourcePreviewModal({
       }
       pdfDocRef.current = null;
       setPdfPageCount(0);
+      setPdfDocVersion(0);
       setMetrics(null);
       void loadingTask.destroy();
     };
@@ -263,6 +266,7 @@ export function SourcePreviewModal({
 
     setPdfLoading(true);
     setPdfError("");
+    setMetrics(null);
 
     const render = async () => {
       try {
@@ -315,7 +319,7 @@ export function SourcePreviewModal({
       renderTaskRef.current?.cancel();
       renderTaskRef.current = null;
     };
-  }, [open, isPdf, currentPage, zoom]);
+  }, [open, isPdf, currentPage, zoom, pdfDocVersion]);
 
   useEffect(() => {
     return () => {
@@ -521,7 +525,9 @@ export function SourcePreviewModal({
                       <canvas
                         ref={canvasRef}
                         data-role="pdf-canvas"
-                        className="block rounded-[10px] bg-white shadow-[0_16px_40px_rgba(15,23,42,0.18)]"
+                        className={`block rounded-[10px] bg-white shadow-[0_16px_40px_rgba(15,23,42,0.18)] transition-opacity duration-150 ${
+                          metrics ? "opacity-100" : "opacity-0"
+                        }`}
                       />
                       {metrics && currentPageHighlights.length > 0 && (
                         <div

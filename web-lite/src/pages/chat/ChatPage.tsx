@@ -196,7 +196,7 @@ interface SourcePreviewState {
 export function ChatPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const scrollAnchorRef = useRef<HTMLDivElement>(null);
+  const messageScrollRef = useRef<HTMLElement | null>(null);
   const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
   const streamControllerRef = useRef<AbortController | null>(null);
   const pendingDialogIdRef = useRef("");
@@ -214,6 +214,7 @@ export function ChatPage() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => getStoredSidebarCollapsed());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [isDraftDialog, setIsDraftDialog] = useState(false);
+  const [followStreamBottom, setFollowStreamBottom] = useState(true);
   const [sourcePreview, setSourcePreview] = useState<SourcePreviewState>({
     open: false,
     documentId: "",
@@ -408,8 +409,16 @@ export function ChatPage() {
   }, [kbState, readiness.readyCount, readiness.failedCount]);
 
   useEffect(() => {
-    scrollAnchorRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages]);
+    const container = messageScrollRef.current;
+    if (!container || !followStreamBottom) {
+      return;
+    }
+    const behavior: ScrollBehavior = sending ? "auto" : "smooth";
+    container.scrollTo({
+      top: container.scrollHeight,
+      behavior,
+    });
+  }, [messages, followStreamBottom, sending]);
 
   useEffect(() => {
     return () => {
@@ -438,6 +447,7 @@ export function ChatPage() {
     setSelectedConversationId("");
     setMessages([]);
     setReferences([]);
+    setFollowStreamBottom(true);
     setStatusMessage("已创建新会话草稿，发送第一条消息后生成会话");
   }
 
@@ -454,12 +464,14 @@ export function ChatPage() {
         setSelectedDialogId(next);
         setStoredDialogId(next);
         setIsDraftDialog(false);
+        setFollowStreamBottom(true);
       } else {
         setSelectedDialogId("");
         setStoredDialogId("");
         setSelectedConversationId("");
         setMessages([]);
         setReferences([]);
+        setFollowStreamBottom(true);
       }
     } catch (error) {
       setStatusMessage(error instanceof Error ? error.message : "删除会话失败");
@@ -532,6 +544,7 @@ export function ChatPage() {
     const content = input.trim();
     setInput("");
     setSending(true);
+    setFollowStreamBottom(true);
 
     try {
       const ensureResult = await ensureConversation(content);
@@ -674,7 +687,21 @@ export function ChatPage() {
     setSelectedConversationId("");
     setMessages([]);
     setReferences([]);
+    setFollowStreamBottom(true);
     setStatusMessage("已切换知识库，发送消息时将自动创建新会话");
+  }
+
+  function isNearBottom(container: HTMLElement) {
+    const distance = container.scrollHeight - container.scrollTop - container.clientHeight;
+    return distance <= 96;
+  }
+
+  function handleMessagesScroll() {
+    const container = messageScrollRef.current;
+    if (!container) {
+      return;
+    }
+    setFollowStreamBottom(isNearBottom(container));
   }
 
   function openSourcePreview(
@@ -756,6 +783,7 @@ export function ChatPage() {
               setSelectedConversationId("");
               setMessages([]);
               setReferences([]);
+              setFollowStreamBottom(true);
               setSidebarOpen(false);
             }}
             onSelectKb={(kbId) => {
@@ -791,7 +819,13 @@ export function ChatPage() {
             </Button>
           </header>
 
-          <section className="flex-1 min-h-0 overflow-auto">
+          <section
+            ref={(element) => {
+              messageScrollRef.current = element;
+            }}
+            onScroll={handleMessagesScroll}
+            className="flex-1 min-h-0 overflow-auto"
+          >
             <div className="mx-auto w-full max-w-[860px] px-4 md:px-6 py-7 md:py-9">
               {isEmptyConversation ? (
                 <div className="h-[42vh] flex flex-col items-center justify-center text-center">
@@ -842,7 +876,6 @@ export function ChatPage() {
                       )}
                     </li>
                   ))}
-                  <div ref={scrollAnchorRef} />
                 </ul>
               )}
             </div>

@@ -286,6 +286,7 @@ def cmd_up(args: argparse.Namespace) -> None:
 
     env = os.environ.copy()
     env["PYTHONPATH"] = str(ROOT)
+    env["NLTK_DATA"] = str(ROOT / "nltk_data")
 
     frontend_port = args.frontend_port
 
