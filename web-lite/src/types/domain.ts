@@ -55,18 +55,39 @@ export interface LiteMessage {
   content: string;
 }
 
+export interface LiteReferenceChunk {
+  id?: string;
+  content?: string | null;
+  document_id?: string;
+  document_name: string;
+  dataset_id?: string;
+  image_id?: string;
+  similarity?: number;
+  vector_similarity?: number;
+  term_similarity?: number;
+  positions?: number[] | number[][];
+  doc_type?: string;
+}
+
+export interface LiteReferenceDocAgg {
+  count?: number;
+  doc_id: string;
+  doc_name: string;
+  url?: string;
+}
+
+export interface LiteReference {
+  chunks: LiteReferenceChunk[];
+  doc_aggs?: LiteReferenceDocAgg[] | Record<string, LiteReferenceDocAgg>;
+  total?: number;
+}
+
 export interface LiteConversation {
   id: string;
   dialog_id: string;
   name: string;
   message: LiteMessage[];
-  reference?: Array<{
-    chunks: Array<{
-      document_name: string;
-      content?: string;
-      similarity?: number;
-    }>;
-  }>;
+  reference?: LiteReference[];
 }
 
 export interface LiteFactory {

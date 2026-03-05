@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, ChevronDown, ChevronRight, Menu, SendHorizontal, Sparkles, StopCircle } from "lucide-react";
 import { AppSidebar } from "@/components/AppSidebar";
 import { MarkdownContent } from "@/components/MarkdownContent";
+import { SourcePreviewModal } from "@/components/SourcePreviewModal";
+import { SourceReferenceList, SourceReferenceOpenPayload } from "@/components/SourceReferenceList";
 import { SettingsModal } from "@/components/SettingsModal";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
@@ -30,7 +32,7 @@ import {
   setStoredSidebarCollapsed,
 } from "@/store/workspace-store";
 import { KBReadyState, RunningStatus } from "@/constants/domain";
-import { LiteConversation, LiteDocument, LiteMessage } from "@/types/domain";
+import { LiteConversation, LiteDocument, LiteMessage, LiteReference, LiteReferenceChunk, LiteReferenceDocAgg } from "@/types/domain";
 
 const LEGACY_PROLOGUE = "你好，我已经准备好基于你的知识库回答问题。";
 
@@ -85,6 +87,55 @@ function sanitizeConversationMessages(messages: LiteMessage[] | undefined): Lite
   return next;
 }
 
+function normalizeReferenceEntry(reference?: LiteReference): LiteReference {
+  const chunks = Array.isArray(reference?.chunks) ? reference.chunks : [];
+  return {
+    chunks,
+    doc_aggs: reference?.doc_aggs,
+    total: reference?.total ?? chunks.length,
+  };
+}
+
+function sanitizeConversationReferences(references: LiteReference[] | undefined): LiteReference[] {
+  if (!Array.isArray(references)) {
+    return [];
+  }
+  return references.map((item) => normalizeReferenceEntry(item));
+}
+
+function toArrayDocAggs(docAggs?: LiteReference["doc_aggs"]): LiteReferenceDocAgg[] {
+  if (!docAggs) {
+    return [];
+  }
+  if (Array.isArray(docAggs)) {
+    return docAggs;
+  }
+  return Object.values(docAggs);
+}
+
+function resolveChunkDocumentId(chunk?: LiteReferenceChunk): string {
+  return chunk?.document_id?.trim() ?? "";
+}
+
+function resolveDocIdFromReference(reference: LiteReference | undefined, chunk?: LiteReferenceChunk, fallbackName?: string): string {
+  const fromChunk = resolveChunkDocumentId(chunk);
+  if (fromChunk) {
+    return fromChunk;
+  }
+  const docAggs = toArrayDocAggs(reference?.doc_aggs);
+  const target = docAggs.find((item) => item.doc_name === (chunk?.document_name || fallbackName));
+  return target?.doc_id?.trim() ?? "";
+}
+
+function pickDocChunks(reference: LiteReference, docId: string, fallbackChunk?: LiteReferenceChunk): LiteReferenceChunk[] {
+  const chunks = Array.isArray(reference.chunks) ? reference.chunks : [];
+  const filtered = chunks.filter((chunk) => resolveChunkDocumentId(chunk) === docId);
+  if (filtered.length > 0) {
+    return filtered;
+  }
+  return fallbackChunk ? [fallbackChunk] : [];
+}
+
 function buildDialogNameFromQuestion(question: string): string {
   const text = question.replace(/\s+/g, " ").trim();
   if (!text) {
@@ -134,6 +185,14 @@ function ThinkingBlock({ content, streaming }: { content: string; streaming: boo
   );
 }
 
+interface SourcePreviewState {
+  open: boolean;
+  documentId: string;
+  documentName: string;
+  chunks: LiteReferenceChunk[];
+  selectedChunkIndex: number;
+}
+
 export function ChatPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -146,6 +205,7 @@ export function ChatPage() {
   const [selectedDialogId, setSelectedDialogId] = useState(() => getStoredDialogId());
   const [selectedConversationId, setSelectedConversationId] = useState("");
   const [messages, setMessages] = useState<LiteMessage[]>([]);
+  const [references, setReferences] = useState<LiteReference[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [kbState, setKbState] = useState<KBReadyState>("empty");
@@ -154,6 +214,13 @@ export function ChatPage() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => getStoredSidebarCollapsed());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [isDraftDialog, setIsDraftDialog] = useState(false);
+  const [sourcePreview, setSourcePreview] = useState<SourcePreviewState>({
+    open: false,
+    documentId: "",
+    documentName: "",
+    chunks: [],
+    selectedChunkIndex: 0,
+  });
 
   const userQuery = useQuery({
     queryKey: ["lite-user-info"],
@@ -201,6 +268,17 @@ export function ChatPage() {
   const isEmptyConversation = messages.length === 0;
   const composerMinHeight = 40;
   const composerMaxHeight = 172;
+  const messageRows = useMemo(() => {
+    let assistantIndex = -1;
+    return messages.map((message, index) => {
+      let reference: LiteReference | undefined;
+      if (message.role === "assistant") {
+        assistantIndex += 1;
+        reference = references[assistantIndex];
+      }
+      return { message, index, reference };
+    });
+  }, [messages, references]);
 
   useEffect(() => {
     if (kbs.length === 0) {
@@ -267,6 +345,9 @@ export function ChatPage() {
       if (selectedConversationId) {
         setSelectedConversationId("");
       }
+      if (references.length > 0) {
+        setReferences([]);
+      }
       return;
     }
     if (sending || conversationListQuery.isFetching) {
@@ -282,6 +363,7 @@ export function ChatPage() {
       }
       setSelectedConversationId("");
       setMessages([]);
+      setReferences([]);
       return;
     }
     if (!selectedConversationId || !list.some((item) => item.id === selectedConversationId)) {
@@ -294,6 +376,7 @@ export function ChatPage() {
     selectedDialogId,
     sending,
     messages.length,
+    references.length,
   ]);
 
   useEffect(() => {
@@ -303,8 +386,18 @@ export function ChatPage() {
     const current = conversationQuery.data as LiteConversation | undefined;
     if (current?.message) {
       setMessages(sanitizeConversationMessages(current.message));
+      setReferences(sanitizeConversationReferences(current.reference));
     }
   }, [conversationQuery.data, sending]);
+
+  useEffect(() => {
+    setSourcePreview((prev) => {
+      if (!prev.open) {
+        return prev;
+      }
+      return { ...prev, open: false };
+    });
+  }, [selectedConversationId, selectedDialogId]);
 
   useEffect(() => {
     setKbState(readiness.state);
@@ -344,6 +437,7 @@ export function ChatPage() {
     setStoredDialogId("");
     setSelectedConversationId("");
     setMessages([]);
+    setReferences([]);
     setStatusMessage("已创建新会话草稿，发送第一条消息后生成会话");
   }
 
@@ -365,6 +459,7 @@ export function ChatPage() {
         setStoredDialogId("");
         setSelectedConversationId("");
         setMessages([]);
+        setReferences([]);
       }
     } catch (error) {
       setStatusMessage(error instanceof Error ? error.message : "删除会话失败");
@@ -442,6 +537,7 @@ export function ChatPage() {
       const ensureResult = await ensureConversation(content);
       const conversationId = ensureResult.conversationId;
       const currentMessages = [...sanitizeConversationMessages(messages)];
+      const currentAssistantIndex = currentMessages.filter((item) => item.role === "assistant").length;
       const userMessageId = crypto.randomUUID();
       const userMessage: LiteMessage = { id: userMessageId, role: "user", content };
       const assistantPlaceholder: LiteMessage = { id: userMessageId, role: "assistant", content: "" };
@@ -472,7 +568,22 @@ export function ChatPage() {
           }
 
           if (!streamEvent.answer && !streamEvent.start_to_think && !streamEvent.end_to_think) {
+            if (streamEvent.reference) {
+              setReferences((prev) => {
+                const next = [...prev];
+                next[currentAssistantIndex] = normalizeReferenceEntry(streamEvent.reference);
+                return next;
+              });
+            }
             return;
+          }
+
+          if (streamEvent.reference) {
+            setReferences((prev) => {
+              const next = [...prev];
+              next[currentAssistantIndex] = normalizeReferenceEntry(streamEvent.reference);
+              return next;
+            });
           }
 
           setMessages((prev) => {
@@ -487,7 +598,9 @@ export function ChatPage() {
 
       const latest = await getConversation(conversationId);
       const normalizedMessages = sanitizeConversationMessages(latest.message ?? []);
+      const normalizedReferences = sanitizeConversationReferences(latest.reference);
       setMessages(normalizedMessages);
+      setReferences(normalizedReferences);
       setSelectedConversationId(latest.id);
       queryClient.setQueryData(["lite-conversation", latest.id], latest);
       queryClient.setQueryData<LiteConversation[]>(
@@ -560,7 +673,63 @@ export function ChatPage() {
     setStoredDialogId("");
     setSelectedConversationId("");
     setMessages([]);
+    setReferences([]);
     setStatusMessage("已切换知识库，发送消息时将自动创建新会话");
+  }
+
+  function openSourcePreview(
+    documentId: string,
+    documentName: string,
+    chunks: LiteReferenceChunk[],
+    selectedChunkIndex = 0,
+  ) {
+    const safeIndex = chunks.length > 0 ? Math.min(Math.max(0, selectedChunkIndex), chunks.length - 1) : 0;
+    setSourcePreview({
+      open: true,
+      documentId,
+      documentName,
+      chunks,
+      selectedChunkIndex: safeIndex,
+    });
+  }
+
+  function handleCitationClick(reference: LiteReference | undefined, chunkIndex: number) {
+    if (!reference) {
+      return;
+    }
+    const chunks = Array.isArray(reference.chunks) ? reference.chunks : [];
+    const targetChunk = chunks[chunkIndex];
+    if (!targetChunk) {
+      setStatusMessage(`未找到引用片段 [ID:${chunkIndex}]`);
+      return;
+    }
+    const docId = resolveDocIdFromReference(reference, targetChunk);
+    if (!docId) {
+      setStatusMessage("该引用缺少文档标识，暂时无法预览");
+      return;
+    }
+    const docChunks = pickDocChunks(reference, docId, targetChunk);
+    const localIndex = docChunks.findIndex((item) => item === targetChunk);
+    openSourcePreview(docId, targetChunk.document_name || "来源文档", docChunks, localIndex >= 0 ? localIndex : 0);
+  }
+
+  function handleSourceReferenceOpen(reference: LiteReference | undefined, payload: SourceReferenceOpenPayload) {
+    if (!reference) {
+      return;
+    }
+    const chunks = Array.isArray(reference.chunks) ? reference.chunks : [];
+    const targetChunk =
+      typeof payload.chunkIndex === "number" && payload.chunkIndex >= 0 ? chunks[payload.chunkIndex] : undefined;
+    const docId = payload.docId?.trim() || resolveDocIdFromReference(reference, targetChunk, payload.docName);
+    if (!docId) {
+      setStatusMessage("该来源文档暂不支持预览（缺少文档 ID）");
+      return;
+    }
+
+    const docName = payload.docName || targetChunk?.document_name || "来源文档";
+    const docChunks = pickDocChunks(reference, docId, targetChunk);
+    const localIndex = targetChunk ? docChunks.findIndex((item) => item === targetChunk) : 0;
+    openSourcePreview(docId, docName, docChunks, localIndex >= 0 ? localIndex : 0);
   }
 
   const kbOptions = kbs.map((kb) => ({ label: kb.name, value: kb.id }));
@@ -586,6 +755,7 @@ export function ChatPage() {
               setIsDraftDialog(false);
               setSelectedConversationId("");
               setMessages([]);
+              setReferences([]);
               setSidebarOpen(false);
             }}
             onSelectKb={(kbId) => {
@@ -632,7 +802,7 @@ export function ChatPage() {
                 </div>
               ) : (
                 <ul className="space-y-6">
-                  {messages.map((message, index) => (
+                  {messageRows.map(({ message, index, reference }) => (
                     <li
                       key={`${message.role}-${index}-${message.content.slice(0, 20)}`}
                       className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
@@ -648,10 +818,19 @@ export function ChatPage() {
                                   <ThinkingBlock content={parsed.think} streaming={parsed.thinking && isLatestStreaming} />
                                 )}
                                 {parsed.answer ? (
-                                  <MarkdownContent content={parsed.answer} />
+                                  <MarkdownContent
+                                    content={parsed.answer}
+                                    onCitationClick={(chunkIndex) => handleCitationClick(reference, chunkIndex)}
+                                  />
                                 ) : isLatestStreaming && !parsed.think ? (
                                   <span className="inline-block animate-pulsecursor text-lg">▍</span>
                                 ) : null}
+                                {!isLatestStreaming && (
+                                  <SourceReferenceList
+                                    reference={reference}
+                                    onOpenReference={(payload) => handleSourceReferenceOpen(reference, payload)}
+                                  />
+                                )}
                               </>
                             );
                           })()}
@@ -733,6 +912,20 @@ export function ChatPage() {
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
         onLogout={handleLogout}
+      />
+      <SourcePreviewModal
+        open={sourcePreview.open}
+        onOpenChange={(open) => setSourcePreview((prev) => ({ ...prev, open }))}
+        documentId={sourcePreview.documentId}
+        documentName={sourcePreview.documentName}
+        chunks={sourcePreview.chunks}
+        selectedChunkIndex={sourcePreview.selectedChunkIndex}
+        onSelectChunkIndex={(selectedChunkIndex) =>
+          setSourcePreview((prev) => ({
+            ...prev,
+            selectedChunkIndex,
+          }))
+        }
       />
     </main>
   );

@@ -1,6 +1,6 @@
 import { DEFAULT_DIALOG_SYSTEM_PROMPT } from "@/constants/domain";
 import { apiClient } from "@/services/api-client";
-import { LiteConversation, LiteDialog, LiteMessage } from "@/types/domain";
+import { LiteConversation, LiteDialog, LiteMessage, LiteReference } from "@/types/domain";
 
 export interface DialogListResult {
   dialogs: LiteDialog[];
@@ -178,7 +178,7 @@ export async function createConversation(dialogId: string, name: string, convers
 
 export interface StreamEvent {
   answer?: string;
-  reference?: LiteConversation["reference"];
+  reference?: LiteReference;
   id?: string;
   prompt?: string;
   start_to_think?: boolean;
