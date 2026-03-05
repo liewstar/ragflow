@@ -360,20 +360,20 @@ export function SourcePreviewModal({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-[#0f172a]/34 backdrop-blur-[1.5px]" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-[60] h-[86vh] w-[min(1320px,96vw)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl bg-[#f8fafc] shadow-[0_28px_80px_rgba(15,23,42,0.32)] outline-none">
-          <header className="flex h-14 items-center justify-between border-b border-[#e3e8f0] bg-white/92 px-4 backdrop-blur">
+        <Dialog.Content className="fixed inset-0 z-[60] overflow-hidden bg-[#f8fafc] outline-none md:left-1/2 md:top-1/2 md:h-[86vh] md:w-[min(1320px,96vw)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:shadow-[0_28px_80px_rgba(15,23,42,0.32)]">
+          <header className="flex h-12 md:h-14 items-center justify-between border-b border-[#e3e8f0] bg-white/92 px-3 md:px-4 backdrop-blur">
             <div className="min-w-0">
-              <Dialog.Title className="truncate text-[14px] font-semibold text-text-primary">
+              <Dialog.Title className="truncate text-[13px] md:text-[14px] font-semibold text-text-primary">
                 {documentName || "来源文档"}
               </Dialog.Title>
-              <p className="mt-0.5 text-[12px] text-text-muted">
+              <p className="mt-0.5 text-[11px] md:text-[12px] text-text-muted">
                 {selectedChunk ? `定位到 ${getChunkPageText(selectedChunk)}` : "预览源文件"}
               </p>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1 md:gap-1.5">
               {isPdf && !loading && !error && (
-                <div className="mr-1 flex items-center gap-1 rounded-lg bg-[#f1f4f8] px-1 py-1">
+                <div className="mr-0.5 md:mr-1 flex items-center gap-1 rounded-lg bg-[#f1f4f8] px-1 py-1">
                   <button
                     type="button"
                     className="inline-flex h-7 w-7 items-center justify-center rounded-md text-text-secondary hover:bg-white disabled:opacity-45"
@@ -382,7 +382,7 @@ export function SourcePreviewModal({
                   >
                     <ChevronLeft className="size-4" />
                   </button>
-                  <span className="min-w-[72px] text-center text-[11px] font-medium text-[#4b5565]">
+                  <span className="min-w-[58px] md:min-w-[72px] text-center text-[10px] md:text-[11px] font-medium text-[#4b5565]">
                     {Math.max(1, currentPage)} / {Math.max(1, pdfPageCount)}
                   </span>
                   <button
@@ -397,7 +397,7 @@ export function SourcePreviewModal({
               )}
 
               {isPdf && !loading && !error && (
-                <div className="mr-1 flex items-center gap-1 rounded-lg bg-[#f1f4f8] px-1 py-1">
+                <div className="mr-0.5 md:mr-1 hidden sm:flex items-center gap-1 rounded-lg bg-[#f1f4f8] px-1 py-1">
                   <button
                     type="button"
                     className="inline-flex h-7 w-7 items-center justify-center rounded-md text-text-secondary hover:bg-white disabled:opacity-45"
@@ -422,7 +422,7 @@ export function SourcePreviewModal({
 
               <button
                 type="button"
-                className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12px] text-text-secondary hover:bg-[#f1f4f8] disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[11px] md:text-[12px] text-text-secondary hover:bg-[#f1f4f8] disabled:opacity-50"
                 onClick={() => {
                   if (fallbackPreviewSrc) {
                     window.open(fallbackPreviewSrc, "_blank", "noopener,noreferrer");
@@ -431,7 +431,7 @@ export function SourcePreviewModal({
                 disabled={!fallbackPreviewSrc}
               >
                 <ExternalLink className="size-3.5" />
-                新窗口打开
+                <span className="hidden sm:inline">新窗口打开</span>
               </button>
 
               <Dialog.Close asChild>
@@ -445,13 +445,13 @@ export function SourcePreviewModal({
             </div>
           </header>
 
-          <div className="flex h-[calc(86vh-56px)] min-h-0">
-            <aside className="w-[330px] min-w-[270px] bg-[#f4f7fb]">
+          <div className="flex h-[calc(100dvh-48px)] min-h-0 flex-col md:h-[calc(86vh-56px)] md:flex-row">
+            <aside className="w-full md:w-[330px] md:min-w-[270px] bg-[#f4f7fb] border-b border-[#e3e8f0] md:border-b-0 md:border-r md:border-[#e3e8f0]">
               <div className="flex items-center gap-2 px-4 py-3 text-[12px] font-medium text-[#5f6c7d]">
                 <SearchCode className="size-3.5" />
                 <span>命中片段</span>
               </div>
-              <div className="h-[calc(86vh-56px-42px)] overflow-auto px-2.5 pb-3">
+              <div className="max-h-[32vh] overflow-auto px-2.5 pb-3 md:h-[calc(86vh-56px-42px)] md:max-h-none">
                 {hasChunks ? (
                   <ul className="space-y-1.5">
                     {chunks.map((chunk, index) => {
@@ -510,11 +510,11 @@ export function SourcePreviewModal({
               ) : !resourceUrl ? (
                 <div className="flex h-full items-center justify-center text-sm text-text-secondary">暂无可预览文件</div>
               ) : isImage ? (
-                <div className="h-full overflow-auto p-5">
+                <div className="h-full overflow-auto p-3 md:p-5">
                   <img src={resourceUrl} alt={documentName} className="mx-auto max-w-full rounded-xl shadow-[0_12px_30px_rgba(15,23,42,0.12)]" />
                 </div>
               ) : isPdf ? (
-                <div className="h-full overflow-auto p-5">
+                <div className="h-full overflow-auto p-3 md:p-5">
                   {pdfError ? (
                     <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-text-secondary">
                       <FileText className="size-7 text-text-muted" />

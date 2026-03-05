@@ -95,7 +95,7 @@ export function AppSidebar({
     const activeNavBtnClass = "bg-[#e6e9ef] text-text-primary shadow-[inset_0_0_0_1px_#dae0e8]";
 
     return (
-      <aside className="w-[70px] h-full bg-[#f4f5f7] border-r border-[#e7eaef] flex flex-col items-center py-3">
+      <aside className="h-full w-[68px] border-r border-[#e7eaef] bg-[#f4f5f7] py-3 flex flex-col items-center md:w-[70px]">
         <button
           type="button"
           onClick={onToggleCollapse}
@@ -163,7 +163,7 @@ export function AppSidebar({
   }
 
   return (
-    <aside className="w-[276px] h-full bg-[#f4f5f7] border-r border-[#e7eaef] flex flex-col">
+    <aside className="h-full w-[84vw] max-w-[310px] border-r border-[#e7eaef] bg-[#f4f5f7] flex flex-col md:w-[276px]">
       <header className="px-3.5 pt-4 pb-2">
         <div className="flex items-center justify-between">
           <p className="text-[12px] text-text-muted font-medium tracking-[0.06em]">工作台</p>

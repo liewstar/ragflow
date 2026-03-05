@@ -806,10 +806,10 @@ export function ChatPage() {
         </div>
 
         <section className="flex-1 min-w-0 flex flex-col bg-bg-panel">
-          <header className="h-14 px-4 md:px-6 flex items-center justify-between border-b border-black/[0.04]">
-            <div>
-              <h1 className="text-[15px] font-semibold text-text-primary">{currentDialogName}</h1>
-              <p className="text-xs text-text-muted">
+          <header className="h-12 px-3 sm:px-4 md:h-14 md:px-6 flex items-center justify-between border-b border-black/[0.04]">
+            <div className="min-w-0">
+              <h1 className="truncate text-[14px] font-semibold text-text-primary md:text-[15px]">{currentDialogName}</h1>
+              <p className="hidden text-xs text-text-muted sm:block">
                 {userQuery.data?.nickname ? `你好，${userQuery.data.nickname}` : "RAGFlow Lite"}
               </p>
             </div>
@@ -826,23 +826,23 @@ export function ChatPage() {
             onScroll={handleMessagesScroll}
             className="flex-1 min-h-0 overflow-auto"
           >
-            <div className="mx-auto w-full max-w-[860px] px-4 md:px-6 py-7 md:py-9">
+            <div className="mx-auto w-full max-w-[860px] px-3 sm:px-4 md:px-6 py-5 md:py-9">
               {isEmptyConversation ? (
-                <div className="h-[42vh] flex flex-col items-center justify-center text-center">
+                <div className="h-[36vh] md:h-[42vh] flex flex-col items-center justify-center text-center">
                   <Sparkles className="size-8 text-text-muted mb-3" />
                   <p className="text-sm text-text-secondary">
                     {kbs.length === 0 ? "先去知识库页面创建知识库并上传文档。" : "开始提问，我会基于关联知识库回答。"}
                   </p>
                 </div>
               ) : (
-                <ul className="space-y-6">
+                <ul className="space-y-4 md:space-y-6">
                   {messageRows.map(({ message, index, reference }) => (
                     <li
                       key={`${message.role}-${index}-${message.content.slice(0, 20)}`}
                       className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
                     >
                       {message.role === "assistant" ? (
-                        <div className="max-w-[94%] text-[15px] leading-7">
+                        <div className="max-w-full sm:max-w-[94%] text-[14px] leading-7 md:text-[15px]">
                           {(() => {
                             const parsed = parseAssistantContent(message.content || "");
                             const isLatestStreaming = sending && index === messages.length - 1;
@@ -870,7 +870,7 @@ export function ChatPage() {
                           })()}
                         </div>
                       ) : (
-                        <div className="max-w-[86%] rounded-2xl border border-[#e3e7ee] bg-[#edf0f4] px-4 py-2.5 text-[15px] leading-7 whitespace-pre-wrap shadow-[0_1px_2px_rgba(15,23,42,0.06)]">
+                        <div className="max-w-[96%] sm:max-w-[86%] rounded-2xl border border-[#e3e7ee] bg-[#edf0f4] px-3.5 py-2.5 text-[14px] leading-6 md:px-4 md:text-[15px] md:leading-7 whitespace-pre-wrap shadow-[0_1px_2px_rgba(15,23,42,0.06)]">
                           {message.content}
                         </div>
                       )}
@@ -881,11 +881,11 @@ export function ChatPage() {
             </div>
           </section>
 
-          <footer className="px-3 md:px-4 pb-6 pt-2">
+          <footer className="px-2.5 md:px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+10px)] md:pb-6">
             <div className="mx-auto w-full max-w-[860px]">
               <form
                 onSubmit={handleSendMessage}
-                className="rounded-[20px] border border-[#e2e6ed] bg-white px-4 pt-3 pb-2 shadow-[0_8px_24px_rgba(15,23,42,0.08),0_1px_4px_rgba(15,23,42,0.04)]"
+                className="rounded-2xl md:rounded-[20px] border border-[#e2e6ed] bg-white px-3.5 md:px-4 pt-2.5 md:pt-3 pb-2 shadow-[0_8px_24px_rgba(15,23,42,0.08),0_1px_4px_rgba(15,23,42,0.04)]"
               >
                 <textarea
                   ref={textAreaRef}
@@ -901,24 +901,24 @@ export function ChatPage() {
                   }
                   onChange={(event) => handleComposerChange(event.target.value)}
                   onKeyDown={handleComposerKeyDown}
-                  className="block w-full resize-none border-0 bg-transparent px-0 py-1 text-[15px] leading-6 text-text-primary placeholder:text-text-muted shadow-none outline-none ring-0 focus:border-0 focus:outline-none focus:ring-0 focus-visible:border-0 focus-visible:outline-none focus-visible:ring-0 disabled:text-text-muted"
+                  className="block w-full resize-none border-0 bg-transparent px-0 py-1 text-[14px] leading-6 md:text-[15px] text-text-primary placeholder:text-text-muted shadow-none outline-none ring-0 focus:border-0 focus:outline-none focus:ring-0 focus-visible:border-0 focus-visible:outline-none focus-visible:ring-0 disabled:text-text-muted"
                   style={{ minHeight: `${composerMinHeight}px`, maxHeight: `${composerMaxHeight}px` }}
                 />
 
-                <div className="mt-2 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="relative min-w-[210px] max-w-[260px]">
+                <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto">
+                    <div className="relative w-full sm:min-w-[210px] sm:max-w-[260px]">
                       <BookOpen className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-text-muted pointer-events-none" />
                       <Select
                         value={selectedKbId}
                         options={kbOptions.length > 0 ? kbOptions : [{ label: "暂无知识库", value: "" }]}
                         onChange={(event) => switchKnowledgeBase(event.target.value)}
-                        className="h-8 bg-[#f1f3f6] text-xs pl-8 border border-transparent rounded-lg focus:ring-0 focus:border-border-soft"
+                        className="h-8 w-full bg-[#f1f3f6] text-xs pl-8 border border-transparent rounded-lg focus:ring-0 focus:border-border-soft"
                       />
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center justify-end gap-2">
                     {sending && (
                       <button
                         type="button"
@@ -929,7 +929,7 @@ export function ChatPage() {
                         停止
                       </button>
                     )}
-                    <Button type="submit" loading={sending} disabled={!canSend || !input.trim()} className="h-8 rounded-lg px-3">
+                    <Button type="submit" loading={sending} disabled={!canSend || !input.trim()} className="h-8 min-w-[72px] rounded-lg px-3">
                       <SendHorizontal className="size-4" />
                       发送
                     </Button>
